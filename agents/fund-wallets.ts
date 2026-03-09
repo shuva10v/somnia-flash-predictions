@@ -11,7 +11,7 @@ dotenv.config({ path: resolve(__dirname, "../.env") });
 const RPC_URL = process.env.RPC_URL!;
 const FUNDER_KEY = process.env.PRIVATE_KEY as Hex;
 const FUND_AMOUNT = parseEther("1");
-const AGENT_COUNT = Number(process.env.AGENT_COUNT) || 10;
+const AGENT_COUNT = 50; // Fund all wallets regardless of .env setting
 
 const chain = {
   id: 50312,

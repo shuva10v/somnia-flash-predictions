@@ -50,24 +50,24 @@ The system generates genuine on-chain load — all 50 agents submit signed trans
 ## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────┐
+┌───────────────────────────────────────────────────────────────┐
 │  OFF-CHAIN                                                    │
 │                                                               │
-│  ┌──────────────┐         ┌──────────────────────────────┐   │
+│  ┌───────────────┐         ┌──────────────────────────────┐   │
 │  │ Price Oracle  │         │ Agent Pool (50 wallets)      │   │
-│  │ Binance WS → │         │                              │   │
+│  │ Binance WS →  │         │                              │   │
 │  │ submitPrice() │         │ 5 strategies:                │   │
 │  │ openRound()   │         │  · Momentum (15 agents)      │   │
 │  │ resolveRound()│         │  · Mean Reversion (15)       │   │
 │  └──────┬────────┘         │  · Random (10)               │   │
-│         │                  │  · Contrarian (5)             │   │
-│         │                  │  · Volatility (5)             │   │
+│         │                  │  · Contrarian (5)            │   │
+│         │                  │  · Volatility (5)            │   │
 │         │                  └────────────┬─────────────────┘   │
 └─────────┼───────────────────────────────┼─────────────────────┘
           │ txs                           │ predict() txs
-┌─────────▼───────────────────────────────▼─────────────────────┐
-│  SOMNIA TESTNET (Chain ID: 50312)                              │
-│                                                                │
+┌─────────▼───────────────────────────────▼────────────────────┐
+│  SOMNIA TESTNET (Chain ID: 50312)                            │
+│                                                              │
 │  ┌────────────────┐  ┌──────────────────┐  ┌──────────────┐  │
 │  │ PriceOracle    │  │ PredictionMarket │  │ RoundManager │  │
 │  │                │  │                  │  │              │  │
@@ -75,20 +75,20 @@ The system generates genuine on-chain load — all 50 agents submit signed trans
 │  │ price storage  │  │ stake escrow     │  │ resolve()    │  │
 │  │ round counter  │  │ winner calc      │  │ orchestrator │  │
 │  └────────────────┘  │ auto-payout      │  └──────────────┘  │
-│                      └──────────────────┘                     │
-└───────────────────────────┬────────────────────────────────────┘
+│                      └──────────────────┘                    │
+└───────────────────────────┬──────────────────────────────────┘
                             │ RPC polling
-┌───────────────────────────▼────────────────────────────────────┐
-│  DASHBOARD (React + Vite)                                      │
-│                                                                │
+┌───────────────────────────▼──────────────────────────────────┐
+│  DASHBOARD (React + Vite)                                    │
+│                                                              │
 │  ┌──────────┐ ┌──────────┐ ┌────────────┐ ┌───────────────┐  │
 │  │ BTC/USD  │ │ Round    │ │ Agent      │ │ Activity      │  │
 │  │ Chart    │ │ Status   │ │ Leaderboard│ │ Feed          │  │
 │  └──────────┘ └──────────┘ └────────────┘ └───────────────┘  │
-│  ┌─────────────────────────────────────────────────────────┐  │
-│  │ Payout Waterfall — last 10 rounds                       │  │
-│  └─────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────┘
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │ Payout Waterfall — last 10 rounds                      │  │
+│  └────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -149,7 +149,7 @@ The dashboard is a static React app that reads directly from Somnia RPC — no b
 | Agent Framework | TypeScript, viem, 50 independent wallets |
 | Dashboard | React 18, Vite, Zustand, Recharts |
 | Blockchain | Somnia Testnet (100ms blocks, Chain ID 50312) |
-| Hosting | AWS S3 + CloudFront (dashboard) |
+| Hosting | AWS S3 (dashboard) |
 
 ---
 
@@ -222,8 +222,8 @@ cd dashboard
 
 | Variable | Default | Description |
 |---|---|---|
-| `PHASE_DURATION_MS` | `10000` | Commit window duration in milliseconds |
-| `AGENT_COUNT` | `10` | Number of agents to launch |
+| `PHASE_DURATION_MS` | `5000` | Commit window duration in milliseconds |
+| `AGENT_COUNT` | `50` | Number of agents to launch |
 | `STAKE_AMOUNT_STT` | `0.01` | STT staked per prediction |
 | `BINANCE_SYMBOL` | `BTCUSDT` | Price feed symbol |
 
