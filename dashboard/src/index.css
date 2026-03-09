@@ -138,12 +138,20 @@ body::after {
 }
 
 /* ---- CHART ---- */
+.chart-panel {
+  flex: 0 0 auto;
+}
+
 .chart-container {
   width: 100%;
   height: 220px;
 }
 
 /* ---- ROUND STATUS ---- */
+.round-panel {
+  flex: 0 0 auto;
+}
+
 .round-status {
   display: flex;
   flex-direction: column;
@@ -229,45 +237,45 @@ body::after {
 }
 
 /* ---- WATERFALL ---- */
-.waterfall {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.waterfall-panel {
+  flex: 0 0 auto;
 }
 
-.waterfall-row {
+.history-table {
+  overflow-y: auto;
+}
+
+.history-header {
   display: flex;
-  align-items: center;
   gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.history-row {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
   font-size: 12px;
+  border-bottom: 1px solid #0d0d0d;
 }
 
-.waterfall-label {
+.hist-round {
   width: 60px;
-  white-space: nowrap;
 }
 
-.waterfall-stats {
-  width: 40px;
+.hist-dir {
+  width: 60px;
+}
+
+.hist-stat {
+  width: 55px;
   text-align: right;
 }
 
-.waterfall-bar-container {
-  flex: 1;
-  height: 14px;
-  background: #0d0d0d;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.waterfall-bar {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.3s ease;
-  min-width: 2px;
-}
-
-.waterfall-amount {
+.hist-amount {
   width: 80px;
   text-align: right;
   font-size: 11px;

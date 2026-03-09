@@ -27,7 +27,7 @@ export function PriceFeedChart() {
   const maxPrice = allPrices.length > 0 ? Math.max(...allPrices) + 5 : 100;
 
   return (
-    <div className="panel">
+    <div className="panel chart-panel">
       <div className="panel-title">BTC/USD PRICE FEED</div>
       <div className="chart-container">
         {data.length === 0 ? (

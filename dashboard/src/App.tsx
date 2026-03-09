@@ -16,13 +16,13 @@ function App() {
         <div className="col-left">
           <PriceFeedChart />
           <AgentLeaderboard />
+          <PayoutWaterfall />
         </div>
         <div className="col-right">
           <RoundStatusPanel />
           <ActivityFeed />
         </div>
       </div>
-      <PayoutWaterfall />
     </div>
   );
 }

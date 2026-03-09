@@ -121,22 +121,31 @@ export const useGameStore = create<GameState>((set) => ({
     }),
 
   addPrice: (price) =>
-    set((state) => ({
-      prices: [...state.prices.slice(-59), price],
-      currentPrice: price.price,
-    })),
+    set((state) => {
+      // Ignore bogus prices (must be a reasonable BTC price in cents, e.g. > $100)
+      if (price.price < 10000) return state;
+      return {
+        prices: [...state.prices.slice(-59), price],
+        currentPrice: price.price,
+      };
+    }),
 
   setCurrentRound: (round) => set({ currentRound: round }),
 
   addFeedItem: (item) =>
-    set((state) => ({
-      activityFeed: [item, ...state.activityFeed].slice(0, 100),
-    })),
+    set((state) => {
+      if (state.activityFeed.some((f) => f.id === item.id)) return state;
+      return { activityFeed: [item, ...state.activityFeed].slice(0, 100) };
+    }),
 
   addPayout: (payout) =>
-    set((state) => ({
-      payoutHistory: [payout, ...state.payoutHistory].slice(0, 10),
-    })),
+    set((state) => {
+      // Dedup by roundId
+      if (state.payoutHistory.some((p) => p.roundId === payout.roundId)) {
+        return state;
+      }
+      return { payoutHistory: [payout, ...state.payoutHistory].slice(0, 10) };
+    }),
 
   updateAgent: (address, data) =>
     set((state) => {

@@ -1,4 +1,4 @@
-import { createPublicClient, http, parseAbi, formatEther, type Hex } from "viem";
+import { createPublicClient, http, webSocket, parseAbi, formatEther, type Hex, type Log } from "viem";
 import { readFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -11,9 +11,9 @@ dotenv.config({ path: resolve(__dirname, "../.env") });
 
 // --- Config ---
 const RPC_URL = process.env.RPC_URL || "https://dream-rpc.somnia.network";
+const WS_URL = process.env.WS_URL || "wss://dream-rpc.somnia.network/ws";
 const MARKET_ADDRESS = process.env.MARKET_ADDRESS as Hex;
 const AGENT_COUNT = Number(process.env.AGENT_COUNT) || 50;
-const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS) || 500;
 const CHAIN_ID = 50312;
 
 if (!MARKET_ADDRESS) throw new Error("MARKET_ADDRESS not set in .env");
@@ -21,10 +21,10 @@ if (!MARKET_ADDRESS) throw new Error("MARKET_ADDRESS not set in .env");
 const marketAbi = parseAbi([
   "function currentRoundId() view returns (uint256)",
   "function getRoundInfo(uint256 roundId) view returns ((uint256 roundId, uint256 openBlock, uint256 commitDeadlineBlock, uint256 revealDeadlineBlock, uint256 openPrice, uint256 closePrice, uint8 phase, uint8 result, uint256 totalStake, uint256 winnerCount, uint256 participantCount))",
+  "event RoundOpened(uint256 indexed roundId, uint256 openPrice, uint256 openBlock)",
+  "event RoundResolved(uint256 indexed roundId, uint8 result, uint256 winnerCount, uint256 prizePerWinner)",
+  "event PredictionCommitted(uint256 indexed roundId, address indexed agent)",
 ]);
-
-// Phase enum matches contract
-const Phase = { INACTIVE: 0, COMMIT: 1, REVEAL: 2, RESOLVED: 3 } as const;
 
 const somniaTestnet = {
   id: CHAIN_ID,
@@ -33,13 +33,13 @@ const somniaTestnet = {
   rpcUrls: { default: { http: [RPC_URL] } },
 } as const;
 
-const publicClient = createPublicClient({ chain: somniaTestnet, transport: http(RPC_URL) });
+// HTTP client for RPC calls
+const httpClient = createPublicClient({ chain: somniaTestnet, transport: http(RPC_URL) });
 
 // --- State ---
 let agents: Agent[] = [];
-let lastSeenRoundId = 0;
-let lastSeenPhase = 0;
 let roundsProcessed = 0;
+let wsConnected = false;
 
 async function loadAgents(): Promise<Agent[]> {
   const walletsPath = resolve(__dirname, "wallets.json");
@@ -68,79 +68,103 @@ async function loadAgents(): Promise<Agent[]> {
   return loaded;
 }
 
-async function pollLoop(): Promise<void> {
-  try {
-    const currentRoundId = await publicClient.readContract({
-      address: MARKET_ADDRESS,
-      abi: marketAbi,
-      functionName: "currentRoundId",
-    });
+async function onRoundOpened(roundId: number, openPrice: number): Promise<void> {
+  roundsProcessed++;
+  const priceStr = (openPrice / 100).toFixed(2);
+  console.log(`\n⚡ [Round #${roundId}] OPENED via event | BTC $${priceStr} | ${agents.length} agents reacting...`);
 
-    const roundId = Number(currentRoundId);
-    if (roundId === 0) return;
+  // Stagger commits to avoid nonce collisions
+  const commitPromises = agents.map((agent, i) =>
+    new Promise<void>((resolve) =>
+      setTimeout(async () => {
+        await agent.onRoundOpened(roundId, openPrice);
+        resolve();
+      }, i * 20) // 20ms stagger
+    )
+  );
+  await Promise.all(commitPromises);
 
-    const roundInfo = await publicClient.readContract({
-      address: MARKET_ADDRESS,
-      abi: marketAbi,
-      functionName: "getRoundInfo",
-      args: [currentRoundId],
-    });
+  console.log(`  [Round #${roundId}] All ${agents.length} agents submitted`);
+}
 
-    const phase = Number(roundInfo.phase);
-    const openPrice = Number(roundInfo.openPrice);
+function onRoundResolved(roundId: number, result: number, winnerCount: number, prizePerWinner: bigint): void {
+  const dir = result === Direction.UP ? "UP" : "DOWN";
+  console.log(`⚡ [Round #${roundId}] RESOLVED via event → ${dir} | winners: ${winnerCount}`);
 
-    // New round opened → commit phase
-    if (roundId !== lastSeenRoundId && phase === Phase.COMMIT) {
-      lastSeenRoundId = roundId;
-      lastSeenPhase = phase;
-      roundsProcessed++;
-
-      const priceStr = (openPrice / 100).toFixed(2);
-      console.log(`\n[Round #${roundId}] COMMIT phase | BTC $${priceStr} | ${agents.length} agents committing...`);
-
-      // Stagger commits to avoid nonce collisions
-      const commitPromises = agents.map((agent, i) =>
-        new Promise<void>((resolve) =>
-          setTimeout(async () => {
-            await agent.onRoundOpened(roundId, openPrice);
-            resolve();
-          }, i * 20) // 20ms stagger
-        )
-      );
-      await Promise.all(commitPromises);
-
-      console.log(`[Round #${roundId}] Commits submitted`);
+  // Fetch full round info to notify agents with prices
+  httpClient.readContract({
+    address: MARKET_ADDRESS,
+    abi: marketAbi,
+    functionName: "getRoundInfo",
+    args: [BigInt(roundId)],
+  }).then((info) => {
+    const openPrice = Number(info.openPrice);
+    const closePrice = Number(info.closePrice);
+    for (const agent of agents) {
+      agent.onRoundResolved(roundId, result, openPrice, closePrice, winnerCount);
     }
+  }).catch(() => {});
+}
 
-    // Round resolved
-    if (phase === Phase.RESOLVED && lastSeenPhase !== Phase.RESOLVED) {
-      lastSeenPhase = phase;
-      const result = Number(roundInfo.result);
-      const closePrice = Number(roundInfo.closePrice);
-      const dir = result === Direction.UP ? "UP" : "DOWN";
-      console.log(`[Round #${roundId}] RESOLVED → ${dir} | winners: ${Number(roundInfo.winnerCount)}/${Number(roundInfo.participantCount)}`);
+function subscribeToEvents(): void {
+  console.log(`\n[WS] Connecting to ${WS_URL}...`);
 
-      // Notify agents
-      for (const agent of agents) {
-        agent.onRoundResolved(roundId, result, openPrice, closePrice, Number(roundInfo.winnerCount));
+  const wsClient = createPublicClient({
+    chain: somniaTestnet,
+    transport: webSocket(WS_URL, {
+      reconnect: { delay: 2000 },
+      keepAlive: { interval: 10_000 },
+    }),
+  });
+
+  // Subscribe to RoundOpened events
+  wsClient.watchContractEvent({
+    address: MARKET_ADDRESS,
+    abi: marketAbi,
+    eventName: "RoundOpened",
+    onLogs: (logs) => {
+      for (const log of logs) {
+        const args = log.args as { roundId?: bigint; openPrice?: bigint };
+        if (args.roundId !== undefined && args.openPrice !== undefined) {
+          onRoundOpened(Number(args.roundId), Number(args.openPrice));
+        }
       }
-    }
+    },
+    onError: (err) => {
+      console.error(`[WS] RoundOpened subscription error: ${err.message?.slice(0, 100)}`);
+    },
+  });
 
-    // If new round detected (roundId changed and we already saw this round as resolved)
-    if (roundId > lastSeenRoundId) {
-      lastSeenPhase = 0; // reset to catch the new round
-    }
+  // Subscribe to RoundResolved events
+  wsClient.watchContractEvent({
+    address: MARKET_ADDRESS,
+    abi: marketAbi,
+    eventName: "RoundResolved",
+    onLogs: (logs) => {
+      for (const log of logs) {
+        const args = log.args as { roundId?: bigint; result?: number; winnerCount?: bigint; prizePerWinner?: bigint };
+        if (args.roundId !== undefined) {
+          onRoundResolved(
+            Number(args.roundId),
+            Number(args.result),
+            Number(args.winnerCount || 0),
+            args.prizePerWinner || 0n,
+          );
+        }
+      }
+    },
+    onError: (err) => {
+      console.error(`[WS] RoundResolved subscription error: ${err.message?.slice(0, 100)}`);
+    },
+  });
 
-  } catch (err: any) {
-    // Suppress noisy RPC errors during polling
-    if (!err.message?.includes("fetch")) {
-      console.error(`[Poll] Error: ${err.message?.slice(0, 100)}`);
-    }
-  }
+  wsConnected = true;
+  console.log("[WS] Subscribed to RoundOpened + RoundResolved events");
+  console.log("[WS] Agents will react to on-chain events — no polling needed\n");
 }
 
 function printStats(): void {
-  console.log(`\n=== Agent Stats (${roundsProcessed} rounds) ===`);
+  console.log(`\n=== Agent Stats (${roundsProcessed} rounds) | mode: event-driven ===`);
   const sorted = [...agents].sort((a, b) => b.stats.wins - a.stats.wins);
   for (const agent of sorted.slice(0, 10)) {
     console.log(`  ${agent.getStatsString()}`);
@@ -153,32 +177,24 @@ function printStats(): void {
 
 async function main(): Promise<void> {
   console.log("=== Flash Predictions Agent Launcher ===");
+  console.log(`Mode:      EVENT-DRIVEN (WebSocket)`);
   console.log(`Market:    ${MARKET_ADDRESS}`);
   console.log(`RPC:       ${RPC_URL}`);
-  console.log(`Agents:    ${AGENT_COUNT}`);
-  console.log(`Poll:      ${POLL_INTERVAL_MS}ms\n`);
+  console.log(`WS:        ${WS_URL}`);
+  console.log(`Agents:    ${AGENT_COUNT}\n`);
 
   agents = await loadAgents();
   console.log(`Loaded ${agents.length} agents:`);
 
-  const strategyCounts: Record<string, number> = {};
-  for (const agent of agents) {
-    const name = agent["strategy" as any]?.name || "unknown";
-    strategyCounts[name] = (strategyCounts[name] || 0) + 1;
-  }
-
   // Print first few agents and strategy distribution
   for (const agent of agents.slice(0, 5)) {
-    const balance = await publicClient.getBalance({ address: agent.address as `0x${string}` });
+    const balance = await httpClient.getBalance({ address: agent.address as `0x${string}` });
     console.log(`  ${agent.tag} — ${formatEther(balance)} STT`);
   }
   if (agents.length > 5) console.log(`  ... and ${agents.length - 5} more`);
 
-  console.log(`\nStarting poll loop (${POLL_INTERVAL_MS}ms interval)...`);
-  console.log("Waiting for oracle to start rounds...\n");
-
-  // Poll for round state changes
-  setInterval(pollLoop, POLL_INTERVAL_MS);
+  // Subscribe to contract events via WebSocket
+  subscribeToEvents();
 
   // Print stats every 30 seconds
   setInterval(printStats, 30000);

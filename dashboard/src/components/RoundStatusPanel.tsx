@@ -30,7 +30,7 @@ export function RoundStatusPanel() {
       : "#444";
 
   return (
-    <div className="panel">
+    <div className="panel round-panel">
       <div className="panel-title">ROUND STATUS</div>
       <div className="round-status">
         <div className="status-row">

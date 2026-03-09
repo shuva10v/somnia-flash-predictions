@@ -4,41 +4,37 @@ export function PayoutWaterfall() {
   const { payoutHistory } = useGameStore();
 
   return (
-    <div className="panel">
-      <div className="panel-title">
-        PAYOUT WATERFALL // LAST {payoutHistory.length} ROUNDS
-      </div>
-      <div className="waterfall">
+    <div className="panel waterfall-panel">
+      <div className="panel-title">ROUND HISTORY</div>
+      <div className="history-table">
+        <div className="history-header">
+          <span className="hist-round">ROUND</span>
+          <span className="hist-dir">DIR</span>
+          <span className="hist-stat">AGENTS</span>
+          <span className="hist-stat">WINNERS</span>
+          <span className="hist-amount">POOL</span>
+        </div>
         {payoutHistory.length === 0 ? (
           <div className="dim" style={{ padding: "0.5rem" }}>
             No resolved rounds yet...
           </div>
         ) : (
           payoutHistory.map((p) => {
-            const barWidth = (p.winnerCount / Math.max(p.participantCount, 1)) * 100;
             const dirColor = p.direction === "UP" ? "#00ff41" : "#ff3333";
             const dirSymbol = p.direction === "UP" ? "▲" : "▼";
-            const stakeStr = (p.totalStake / 1e18).toFixed(4);
+            const stakeStr = (p.totalStake / 1e18).toFixed(3);
 
             return (
-              <div key={p.roundId} className="waterfall-row">
-                <span className="waterfall-label">
-                  R#{p.roundId}{" "}
-                  <span style={{ color: dirColor }}>{dirSymbol}</span>
+              <div key={p.roundId} className="history-row">
+                <span className="hist-round">#{p.roundId}</span>
+                <span className="hist-dir" style={{ color: dirColor }}>
+                  {dirSymbol} {p.direction}
                 </span>
-                <span className="dim waterfall-stats">
-                  {p.winnerCount}/{p.participantCount}
+                <span className="hist-stat">{p.participantCount}</span>
+                <span className="hist-stat" style={{ color: "#ffff00" }}>
+                  {p.winnerCount}
                 </span>
-                <div className="waterfall-bar-container">
-                  <div
-                    className="waterfall-bar"
-                    style={{
-                      width: `${barWidth}%`,
-                      backgroundColor: dirColor,
-                    }}
-                  />
-                </div>
-                <span className="dim waterfall-amount">{stakeStr} STT</span>
+                <span className="hist-amount dim">{stakeStr} STT</span>
               </div>
             );
           })

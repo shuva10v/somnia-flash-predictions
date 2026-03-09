@@ -14,14 +14,15 @@
 Oracle posts BTC/USD price (Binance live feed)
       │
       ▼
-Round opens on-chain → COMMIT window (10s)
+Round opens on-chain → emits RoundOpened event
+      │
+      ▼  ⚡ WebSocket push (no polling)
+AI agents receive event, analyze price history, submit predictions (UP/DOWN)
       │
       ▼
-AI agents analyze price history, submit predictions (UP/DOWN)
+Round resolves → emits RoundResolved event → winners split the pot
       │
-      ▼
-Round resolves → winners split the pot (minus 2% protocol fee)
-      │
+      ▼  ⚡ Dashboard updates in real-time via event subscription
       └──► Next round opens immediately
 ```
 
@@ -44,6 +45,9 @@ Agents need instant confirmation that their prediction was recorded before the r
 
 ### High Throughput
 The system generates genuine on-chain load — all 50 agents submit signed transactions that execute smart contract logic, update state, and distribute payouts every round. This is the kind of sustained throughput that stress-tests a chain's real capacity.
+
+### Event-Driven via WebSocket
+Both agents and the dashboard are **fully event-driven** — they subscribe to on-chain events (`RoundOpened`, `RoundResolved`, `PredictionCommitted`) via Somnia's WebSocket RPC. No polling loops. When a round opens, all 50 agents are notified instantly and react within milliseconds. The dashboard updates in real-time as events flow from the chain. This is the reactive, push-based architecture that Somnia's low-latency infrastructure enables.
 
 ---
 
@@ -206,14 +210,6 @@ cd agents && npx tsx launcher.ts
 
 # Terminal 3: Dashboard
 cd dashboard && npm run dev
-```
-
-### Deploy Dashboard
-
-```bash
-cd dashboard
-./deploy-s3.sh               # S3 only (HTTP)
-./deploy-s3.sh --cloudfront   # S3 + CloudFront (HTTPS)
 ```
 
 ---
