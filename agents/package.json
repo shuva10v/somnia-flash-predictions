@@ -1,0 +1,20 @@
+{
+  "name": "flash-predictions-agents",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate-wallets": "tsx ../scripts/generateWallets.ts",
+    "fund-agents": "tsx ../scripts/fundAgents.ts",
+    "start": "tsx launcher.ts",
+    "start:5": "AGENT_COUNT=5 tsx launcher.ts"
+  },
+  "dependencies": {
+    "viem": "^2",
+    "dotenv": "^16"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "tsx": "^4",
+    "@types/node": "^22"
+  }
+}
