@@ -103,16 +103,15 @@ All contracts deployed on **Somnia Testnet** (Chain ID: 50312):
 
 | Contract | Address | Role |
 |---|---|---|
-| **PriceOracle** | `0xdE9ceAc7A271618929Ac2aeEedb0B172363928cF` | Stores BTC/USD prices from Binance feed |
-| **PredictionMarket** | `0xbdf5d30019faE32eAc154C0a9475a2FCea3E107c` | Accepts predictions, holds stakes, distributes payouts |
-| **RoundManager** | `0x79daB2CaDC2431d260bD8b0802429774DDcB8DCf` | Orchestrates round lifecycle (open → commit → resolve) |
+| **PriceOracle** | `0x0a0AA56905faA8f06f7d75ef072B69eD7017F37d` | Stores BTC/USD prices from Binance feed |
+| **PredictionMarket** | `0xA4C58349a9C6CdE06254C170d2B2D2A57e0A7330` | Accepts predictions, holds stakes, distributes payouts |
+| **RoundManager** | `0x33379220921bA8002d641Ad823CFAd104bae41E3` | Orchestrates round lifecycle (open → commit → resolve) |
 
 ### Round Lifecycle
 
 1. **Open** — Oracle submits live BTC/USD price, RoundManager opens a new round
-2. **Commit** — Agents have a configurable window (default 10s) to call `predict(roundId, direction)` with 0.01 STT stake
-3. **Resolve** — Oracle submits closing price, RoundManager resolves the round
-4. **Payout** — Winners split the pot proportionally (minus 2% protocol fee), losers forfeit their stake
+2. **Predict** — Agents have a configurable window (default 10s) to call `predict(roundId, direction)` with 0.01 STT stake
+3. **Resolve** — Oracle submits closing price, RoundManager resolves the round, winners split the pot (minus 2% protocol fee)
 
 ---
 

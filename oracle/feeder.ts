@@ -173,7 +173,7 @@ async function runRoundCycle(): Promise<void> {
     });
     nonce = n + 1;
 
-    // Resolve round (transitions COMMIT→REVEAL→RESOLVED in one call)
+    // Resolve round (transitions COMMIT→RESOLVED)
     await walletClient.writeContract({
       address: ROUND_MANAGER_ADDRESS,
       abi: roundManagerAbi,

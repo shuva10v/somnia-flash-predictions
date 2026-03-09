@@ -89,7 +89,7 @@ export function usePoller() {
           args: [currentRoundId],
         });
 
-        const phaseNames = ["INACTIVE", "COMMIT", "REVEAL", "RESOLVED"] as const;
+        const phaseNames = ["INACTIVE", "COMMIT", "RESOLVED"] as const;
         store.setCurrentRound({
           roundId,
           phase: phaseNames[Number(info.phase)],
@@ -287,7 +287,7 @@ export function usePoller() {
           args: [currentRoundId],
         });
 
-        const phaseNames = ["INACTIVE", "COMMIT", "REVEAL", "RESOLVED"] as const;
+        const phaseNames = ["INACTIVE", "COMMIT", "RESOLVED"] as const;
         const phase = Number(info.phase);
         const result = Number(info.result);
         const participantCount = Number(info.participantCount);
@@ -307,7 +307,7 @@ export function usePoller() {
           totalStake,
         });
 
-        if (phase === 3 && participantCount > 0) {
+        if (phase === 2 && participantCount > 0) {
           processedResolves.add(roundId);
           await fetchAgentResults(currentRoundId, roundId, result);
           store.addPayout({

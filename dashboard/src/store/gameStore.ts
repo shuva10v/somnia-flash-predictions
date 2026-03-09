@@ -34,7 +34,7 @@ export interface PayoutRecord {
 
 export interface RoundState {
   roundId: number;
-  phase: "INACTIVE" | "COMMIT" | "REVEAL" | "RESOLVED";
+  phase: "INACTIVE" | "COMMIT" | "RESOLVED";
   openPrice: number;
   closePrice: number;
   participantCount: number;
